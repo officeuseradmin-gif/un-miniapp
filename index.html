@@ -91,6 +91,21 @@
   .pill{display:inline-block;font-size:12px;font-weight:700;border-radius:9px;padding:3px 9px;margin-top:6px}
   .pill.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
   .pill.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+  .qty{position:absolute;right:8px;top:8px;background:var(--btn);color:var(--btn-text);font-size:12px;font-weight:800;border-radius:9px;padding:3px 8px}
+  .step{display:flex;align-items:center;gap:0;background:var(--bg2);border-radius:14px;overflow:hidden;flex:none}
+  .step button{border:0;background:transparent;width:46px;height:46px;font-size:22px;font-weight:700;color:var(--text);cursor:pointer}
+  .step button:disabled{opacity:.3}
+  .step input{width:58px;border:0;background:transparent;text-align:center;font-size:18px;font-weight:800;padding:0}
+  .step.sm button{width:34px;height:34px;font-size:18px}
+  .step.sm input{width:40px;font-size:15px}
+  .sumline{display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;font-size:14px;color:var(--hint)}
+  .sumline b{font-size:18px;color:var(--text)}
+  .ci{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+  .ci:first-of-type{border-top:0}
+  .ci .nm{flex:1;min-width:0}
+  .ci .nm b{display:block;font-size:14px}
+  .ci .nm small{color:var(--hint)}
+  .linkbtn{border:0;background:none;color:var(--bad);font-weight:600;cursor:pointer;padding:8px 0}
   @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
   @keyframes fade{from{opacity:0}to{opacity:1}}
   /* admin va sozlamalar */
@@ -204,7 +219,12 @@ const T = {
       csMenu:"Telefoningizda saqlandi. Bot ham bilishi uchun sozlamani chat pastidagi «📋 Price list» tugmasi orqali ochib saqlang.",
       csPreview:"Sinov ko'rinishi. Telegramda shu ma'lumot botga yuboriladi:",
       menu:"Narxlar menyusi", sizeAll:"Barcha qoplar", items:"ta", brand:"Brend", sort:"Navi", size:"Qop",
-      status:"Holati", inStock:"Sotuvda bor", priceFor:"1 qop narxi", orderHint:"Buyurtma berish uchun botga nechta qop kerakligini yozing."},
+      status:"Holati", inStock:"Sotuvda bor", priceFor:"1 qop narxi", orderHint:"Buyurtma berish uchun botga nechta qop kerakligini yozing.",
+      qtyL:"Nechta qop?", total:"Jami", addCart:"Savatga qo'shish", updCart:"Savatni yangilash", remove:"Savatdan olib tashlash",
+      cart:"Savat", cartBtn:"Savat", bags:"qop", sendOrder:"Buyurtmani yuborish", clear:"Savatni tozalash", cartEmpty:"Savat bo'sh",
+      cartNote:"Yuborgach, bot qoldiqni tekshiradi va manzil, telefonni tasdiqlaydi.",
+      cartMenu:"Buyurtma yuborish uchun mini appni chat pastidagi «📋 Price list» tugmasi orqali oching.",
+      cartPreview:"Sinov ko'rinishi. Telegramda shu buyurtma botga yuboriladi:"},
   ru:{title:"Цены", search:"Поиск: мука, сорт, кг…", all:"Все", bag:"мешок", perBag:"за 1 мешок",
       out:"Нет в наличии", none:"Ничего не найдено", contacts:"Информация", phone:"Телефон", address:"Адрес",
       hours:"Время работы", delivery:"Доставка", minOrder:"Мин. заказ", call:"Позвонить",
@@ -225,7 +245,12 @@ const T = {
       csMenu:"Сохранено на телефоне. Чтобы бот тоже знал, откройте настройки кнопкой «📋 Price list» внизу чата и сохраните.",
       csPreview:"Тестовый просмотр. В Telegram эти данные уйдут боту:",
       menu:"Меню цен", sizeAll:"Все мешки", items:"шт", brand:"Бренд", sort:"Сорт", size:"Мешок",
-      status:"Наличие", inStock:"В наличии", priceFor:"Цена за 1 мешок", orderHint:"Чтобы заказать, напишите боту, сколько мешков нужно."}
+      status:"Наличие", inStock:"В наличии", priceFor:"Цена за 1 мешок", orderHint:"Чтобы заказать, напишите боту, сколько мешков нужно.",
+      qtyL:"Сколько мешков?", total:"Итого", addCart:"В корзину", updCart:"Обновить корзину", remove:"Убрать из корзины",
+      cart:"Корзина", cartBtn:"Корзина", bags:"меш.", sendOrder:"Отправить заказ", clear:"Очистить корзину", cartEmpty:"Корзина пуста",
+      cartNote:"После отправки бот проверит наличие и уточнит адрес и телефон.",
+      cartMenu:"Чтобы отправить заказ, откройте мини-приложение кнопкой «📋 Price list» внизу чата.",
+      cartPreview:"Тестовый просмотр. В Telegram этот заказ уйдёт боту:"}
 };
 
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -357,6 +382,7 @@ function photo(p, big){
   const src=imgFor(p);
   return `<div class="ph">${sackSVG(p)}${src?`<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()">`:""}
     ${p.kg?`<span class="kg">${esc(p.kg)} kg</span>`:""}
+    ${!big && cart[keyOf(p)]?`<span class="qty">×${cart[keyOf(p)]}</span>`:""}
     ${isOut(p)?`<div class="soldout"><span>${t("out")}</span></div>`:""}
     ${big?`<button class="x" data-close="1" aria-label="Yopish">✕</button>`:""}</div>`;
 }
@@ -410,42 +436,130 @@ function renderCustomer(){
   renderOrderBar();
 }
 function tel(){ return (settings.telefon||"").replace(/[^\d+]/g,""); }
-function orderNow(){
-  if(inTelegram){ tg.close(); return; }
-  alertBox(t("orderHint"));
+
+/* ---------- Savat ----------
+   Mijoz miqdorni tanlaydi; "Buyurtmani yuborish" botga ro'yxatni yuboradi,
+   bot qoldiqni tekshiradi va buyurtmani rasmiylashtiradi. */
+const MAXQ = 999;
+let cart = {};
+try{ cart = JSON.parse(store.get("cart")||"{}")||{}; }catch(e){ cart = {}; }
+function keyOf(p){ return [p.nomi, p.kg?p.kg+" kg":"", p.turi].filter(Boolean).join(" "); }
+function byKey(k){ return prices.find(p=>keyOf(p)===k); }
+function saveCart(){ store.set("cart", JSON.stringify(cart)); }
+function cleanCart(){ for(const k in cart){ const p=byKey(k); if(!p||isOut(p)||!(cart[k]>0)) delete cart[k]; } saveCart(); }
+function cartList(){ return Object.keys(cart).map(k=>({p:byKey(k),k,q:cart[k]})).filter(x=>x.p); }
+function cartTotals(){
+  let bags=0, sum=0, known=true;
+  cartList().forEach(({p,q})=>{ bags+=q; const n=num(p.narx); if(isFinite(n)) sum+=n*q; else known=false; });
+  return {bags,sum,known};
 }
+function moneyN(n){ return money(String(n)); }
+function clampQ(v){ v=parseInt(v,10); return isFinite(v)?Math.max(1,Math.min(MAXQ,v)):1; }
+
 function renderOrderBar(){
   const show = !isAdmin && !csOpen;
+  const {bags,sum,known} = cartTotals();
+  const cur=(settings.valyuta??"so'm").trim();
+  const plain=sum.toLocaleString("ru-RU",{maximumFractionDigits:2})+(cur?" "+cur:"");
+  const label = bags ? `🛒 ${t("cartBtn")} · ${bags} ${t("bags")}${known?" · "+plain:""}` : "";
   if(inTelegram && tg.MainButton){
-    if(show){ tg.MainButton.setText(t("order")); tg.MainButton.show(); } else tg.MainButton.hide();
+    if(show && bags && $("shade").classList.contains("hidden")){ tg.MainButton.setText(label); tg.MainButton.show(); }
+    else tg.MainButton.hide();
     $("bottomBar").classList.add("hidden");
     return;
   }
   $("bottomBar").innerHTML = (tel()?`<a class="btn ghost" style="flex:none;padding:13px 16px" href="tel:${esc(tel())}">📞</a>`:"")+
-    `<button class="btn" id="orderBtn">${t("order")}</button>`;
-  $("bottomBar").classList.toggle("hidden",!show);
-  const b=$("orderBtn"); if(b) b.onclick=orderNow;
+    (bags?`<button class="btn" id="cartBtn">${esc(label)}</button>`:"");
+  $("bottomBar").classList.toggle("hidden",!show||(!bags&&!tel()));
+  const b=$("cartBtn"); if(b) b.onclick=openCart;
+}
+function mainButtonClick(){ if($("shade").classList.contains("hidden")) openCart(); }
+
+function stepper(id, q, small, disabled){
+  return `<div class="step${small?" sm":""}" data-step="${esc(id)}">
+    <button data-d="-1"${disabled||q<=1?" disabled":""} aria-label="-">−</button>
+    <input inputmode="numeric" value="${q}"${disabled?" disabled":""} aria-label="${t("qtyL")}">
+    <button data-d="1"${disabled||q>=MAXQ?" disabled":""} aria-label="+">+</button></div>`;
+}
+function bindStepper(root, onChange){
+  root.querySelectorAll(".step").forEach(st=>{
+    const inp=st.querySelector("input");
+    const set=v=>{ const q=clampQ(v); inp.value=q;
+      st.querySelector('[data-d="-1"]').disabled=q<=1; st.querySelector('[data-d="1"]').disabled=q>=MAXQ; onChange(st.dataset.step,q); };
+    st.querySelectorAll("button").forEach(b=>b.onclick=e=>{ e.stopPropagation(); set(clampQ(inp.value)+Number(b.dataset.d));
+      if(inTelegram && tg.HapticFeedback){ try{ tg.HapticFeedback.selectionChanged(); }catch(_){} } });
+    inp.oninput=()=>{ if(inp.value.trim()!=="") set(inp.value); };
+    inp.onblur=()=>set(inp.value);
+  });
+}
+function openSheet(html){
+  $("sheet").innerHTML=html;
+  $("shade").classList.remove("hidden");
+  if(inTelegram){ if(tg.BackButton) tg.BackButton.show(); if(tg.MainButton) tg.MainButton.hide(); }
 }
 function openItem(i){
   const p=prices[i]; if(!p) return;
-  $("sheet").innerHTML = photo(p,true)+`<div class="in">
+  const k=keyOf(p), inCart=!!cart[k], out=isOut(p);
+  let q=cart[k]||1;
+  const price=num(p.narx);
+  openSheet(photo(p,true)+`<div class="in">
       <h2>${esc(cardTitle(p))}</h2>
       <div class="br">${esc([p.turi?p.nomi:"",p.kg?p.kg+" kg":""].filter(Boolean).join(" · "))}</div>
       <div class="big">${money(p.narx)}</div><div class="br">${t("priceFor")}</div>
-      <span class="pill ${isOut(p)?"bad":"ok"}">${isOut(p)?t("out"):t("inStock")}</span>
+      <span class="pill ${out?"bad":"ok"}">${out?t("out"):t("inStock")}</span>
       ${p.izoh?`<p>${esc(p.izoh)}</p>`:""}
+      ${out?"":`<div class="sumline"><span>${t("qtyL")}</span></div>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:8px">${stepper("item",q,false,false)}
+        <div style="flex:1;text-align:right"><div class="br">${t("total")}</div><b id="itemSum" style="font-size:20px">${isFinite(price)?moneyN(price*q):""}</b></div></div>`}
       <div class="actions" style="margin-top:16px">
-        ${tel()?`<a class="btn ghost" href="tel:${esc(tel())}">${t("call")}</a>`:""}
-        <button class="btn" id="sheetOrder"${isOut(p)?" disabled style=\"opacity:.5\"":""}>${t("order")}</button>
-      </div></div>`;
-  $("shade").classList.remove("hidden");
-  $("sheetOrder").onclick=orderNow;
-  if(inTelegram && tg.BackButton){ tg.BackButton.show(); }
+        ${out?(tel()?`<a class="btn ghost" href="tel:${esc(tel())}">${t("call")}</a>`:""):`<button class="btn" id="addBtn">${inCart?t("updCart"):t("addCart")}</button>`}
+      </div>
+      ${inCart?`<button class="linkbtn" id="rmBtn">${t("remove")}</button>`:""}
+    </div>`);
+  bindStepper($("sheet"),(id,v)=>{ q=v; if(isFinite(price)) $("itemSum").innerHTML=moneyN(price*q); });
+  if($("addBtn")) $("addBtn").onclick=()=>{ cart[k]=q; saveCart();
+    if(inTelegram && tg.HapticFeedback){ try{ tg.HapticFeedback.notificationOccurred("success"); }catch(_){} }
+    closeItem(); renderCustomer(); };
+  if($("rmBtn")) $("rmBtn").onclick=()=>{ delete cart[k]; saveCart(); closeItem(); renderCustomer(); };
   if(inTelegram && tg.HapticFeedback){ try{ tg.HapticFeedback.selectionChanged(); }catch(e){} }
+}
+function openCart(){
+  cleanCart();
+  const list=cartList();
+  if(!list.length){ renderCustomer(); return; }
+  const rows=list.map(({p,k,q})=>`<div class="ci">
+      <div class="nm"><b>${esc(k)}</b><small>${money(p.narx)} × <span data-n="${esc(k)}">${q}</span></small></div>
+      ${stepper(k,q,true,false)}</div>`).join("");
+  openSheet(`<div class="in" style="position:relative">
+      <button class="x" data-close="1" aria-label="Yopish" style="background:var(--bg2);color:var(--text)">✕</button>
+      <h2>🛒 ${t("cart")}</h2>
+      <div style="margin-top:10px">${rows}</div>
+      <div class="sumline"><span>${t("total")}</span><b id="cartSum"></b></div>
+      <p class="br" style="font-size:13px">${t("cartNote")}</p>
+      <div class="actions"><button class="btn" id="sendBtn">${t("sendOrder")}</button></div>
+      <button class="linkbtn" id="clearBtn">${t("clear")}</button>
+    </div>`);
+  const upd=()=>{ const {bags,sum,known}=cartTotals(); $("cartSum").innerHTML=`${bags} ${t("bags")}${known?" · "+moneyN(sum):""}`; };
+  upd();
+  bindStepper($("sheet"),(k,v)=>{ cart[k]=v; saveCart(); const el=$("sheet").querySelector(`[data-n="${CSS.escape(k)}"]`); if(el) el.textContent=v; upd(); });
+  $("sendBtn").onclick=sendOrder;
+  $("clearBtn").onclick=()=>{ cart={}; saveCart(); closeItem(); renderCustomer(); };
+}
+function sendOrder(){
+  cleanCart();
+  const items=cartList().map(({p,k,q})=>({mahsulot:k, soni:q, narx:isFinite(num(p.narx))?num(p.narx):null}));
+  if(!items.length) return;
+  const json=JSON.stringify({v:1,type:"order_cart",items});
+  if(new TextEncoder().encode(json).length>4096){ alertBox(t("tooBig")); return; }
+  if(!inTelegram){ alertBox(t("cartPreview"), json); return; }
+  if(tg.initDataUnsafe && tg.initDataUnsafe.query_id){ tg.showAlert(t("cartMenu")); return; }
+  cart={}; saveCart();
+  try{ tg.sendData(json); } catch(e){ tg.showAlert(t("cartMenu")); }
 }
 function closeItem(){
   $("shade").classList.add("hidden");
   if(inTelegram && tg.BackButton && !csOpen) tg.BackButton.hide();
+  renderOrderBar();
 }
 
 /* ---------- Mijoz sozlamalari ----------
@@ -587,7 +701,7 @@ function bind(){
   $("list").onclick=e=>{ const c=e.target.closest(".pc"); if(c) openItem(+c.dataset.i); };
   $("shade").onclick=e=>{ if(e.target.id==="shade"||e.target.closest("[data-close]")) closeItem(); };
   if(inTelegram){
-    if(tg.MainButton) tg.MainButton.onClick(orderNow);
+    if(tg.MainButton) tg.MainButton.onClick(mainButtonClick);
     if(tg.BackButton) tg.BackButton.onClick(()=>{ if(!$("shade").classList.contains("hidden")) closeItem(); else if(csOpen){ collectCust(); csOpen=false; render(); } });
     if(tg.setHeaderColor){ try{ tg.setHeaderColor("bg_color"); }catch(e){} }
   }
